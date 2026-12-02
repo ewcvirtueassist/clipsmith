@@ -28,9 +28,10 @@ from . import config, render, selector, source, trim, youtube
 app = FastAPI(title="Clipsmith")
 
 
-_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"} | {
+_EXTRA_HOSTS = {
     h.strip().lower() for h in os.environ.get("CLIPSMITH_ALLOWED_HOSTS", "").split(",") if h.strip()
 }
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"} | _EXTRA_HOSTS
 
 
 def _hostname(host_header: str) -> str:
@@ -54,7 +55,10 @@ async def same_origin_only(request: Request, call_next):
         return JSONResponse({"detail": "Open Clipsmith at http://127.0.0.1:8765."}, status_code=403)
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
-        if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
+        # Behind a forwarding proxy (e.g. GitHub Codespaces) the page is https://<allowed host>
+        # while the app sees http://localhost, so also accept an Origin on an allowed host.
+        if (origin and origin.rstrip("/") != str(request.base_url).rstrip("/")
+                and _hostname(origin.split("://", 1)[-1].rstrip("/")) not in _EXTRA_HOSTS):
             return JSONResponse({"detail": "Request from another website refused."}, status_code=403)
     return await call_next(request)
 
