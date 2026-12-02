@@ -35,6 +35,11 @@ if os.environ.get("CODESPACE_NAME"):  # GitHub Codespaces: allow this codespace'
     _EXTRA_HOSTS.add(f"{os.environ['CODESPACE_NAME']}-8765."
                      f"{os.environ.get('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN') or 'app.github.dev'}".lower())
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"} | _EXTRA_HOSTS
+# In a GitHub Codespace the forwarded port is private (GitHub sign-in required before any
+# request reaches the app), so the cross-site Origin check is skipped there.
+_IN_CODESPACE = bool(os.environ.get("CODESPACES") or os.environ.get("CODESPACE_NAME"))
+if _IN_CODESPACE:
+    print("Clipsmith: GitHub Codespaces mode ON (website check relaxed for your private address)", flush=True)
 
 
 def _hostname(host_header: str) -> str:
@@ -56,7 +61,7 @@ async def same_origin_only(request: Request, call_next):
       YouTube. Extra hostnames can be allowed with CLIPSMITH_ALLOWED_HOSTS."""
     if _hostname(request.headers.get("host", "")) not in _LOCAL_HOSTS:
         return JSONResponse({"detail": "Open Clipsmith at http://127.0.0.1:8765."}, status_code=403)
-    if request.method not in ("GET", "HEAD", "OPTIONS"):
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not _IN_CODESPACE:
         origin = request.headers.get("origin")
         # Behind a forwarding proxy (e.g. GitHub Codespaces) the page is https://<allowed host>
         # while the app sees http://localhost, so also accept an Origin on an allowed host.
