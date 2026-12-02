@@ -1,0 +1,19 @@
+{
+  "name": "Clipsmith (Gemini)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {}
+  },
+  "secrets": {
+    "GEMINI_API_KEY": {
+      "description": "Your free Google Gemini API key (create one at aistudio.google.com/apikey).",
+      "documentationUrl": "https://aistudio.google.com/apikey"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postAttachCommand": "./run.sh",
+  "forwardPorts": [8765],
+  "portsAttributes": {
+    "8765": { "label": "Clipsmith", "onAutoForward": "openBrowser" }
+  }
+}
