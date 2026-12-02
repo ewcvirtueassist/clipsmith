@@ -31,6 +31,9 @@ app = FastAPI(title="Clipsmith")
 _EXTRA_HOSTS = {
     h.strip().lower() for h in os.environ.get("CLIPSMITH_ALLOWED_HOSTS", "").split(",") if h.strip()
 }
+if os.environ.get("CODESPACE_NAME"):  # GitHub Codespaces: allow this codespace's own forwarded address
+    _EXTRA_HOSTS.add(f"{os.environ['CODESPACE_NAME']}-8765."
+                     f"{os.environ.get('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN') or 'app.github.dev'}".lower())
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"} | _EXTRA_HOSTS
 
 
@@ -59,6 +62,7 @@ async def same_origin_only(request: Request, call_next):
         # while the app sees http://localhost, so also accept an Origin on an allowed host.
         if (origin and origin.rstrip("/") != str(request.base_url).rstrip("/")
                 and _hostname(origin.split("://", 1)[-1].rstrip("/")) not in _EXTRA_HOSTS):
+            print(f"Refused request from origin {origin!r}; allowed extra hosts: {sorted(_EXTRA_HOSTS)}", flush=True)
             return JSONResponse({"detail": "Request from another website refused."}, status_code=403)
     return await call_next(request)
 
